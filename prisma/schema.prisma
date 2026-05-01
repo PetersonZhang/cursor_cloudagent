@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String   @default("User")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  goals     Goal[]
+  reviews   Review[]
+}
+
+model Goal {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  input     String
+  createdAt DateTime @default(now())
+  plans     Plan[]
+  reviews   Review[]
+}
+
+model Plan {
+  id           String   @id @default(cuid())
+  goalId       String
+  goal         Goal     @relation(fields: [goalId], references: [id])
+  priority     String
+  title        String
+  duration     String
+  trigger      String
+  completed    Boolean  @default(false)
+  completedAt  DateTime?
+  createdAt    DateTime @default(now())
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  goalId      String
+  goal        Goal     @relation(fields: [goalId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  completed   Int      @default(0)
+  total       Int      @default(3)
+  reflection  String?
+  createdAt   DateTime @default(now())
+}
+
+model Reminder {
+  id        String   @id @default(cuid())
+  goalId    String
+  type      String
+  message   String
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+}
