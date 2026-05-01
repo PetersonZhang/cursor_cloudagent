@@ -1,36 +1,242 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🧭 DayPilot — 你的日常执行 AI Agent（MVP v0.1）
 
-## Getting Started
+> **一句话价值主张**：今天要做什么 + 现在先做哪一步
 
-First, run the development server:
+DayPilot 是面向 18-35 岁忙碌消费者（学生/上班族）的 C 端日常执行助手。
+用户输入今日目标，AI 返回 **3 步可执行行动计划**，并在当天做 **2 次跟进提醒**，晚间完成复盘，管理后台追踪 4 个核心指标。
+
+---
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 前端 + 后端 | **Next.js 16**（App Router / TypeScript / Tailwind CSS） |
+| 数据库 | **SQLite**（通过 Prisma 5 ORM） |
+| LLM | Mock 模式（关键词匹配） / OpenAI（预留接口） |
+| 测试 | **Jest** + ts-jest（18 个测试用例） |
+
+---
+
+## 快速开始
+
+### 前置条件
+
+- **Node.js >= 20**（推荐通过 [nvm](https://github.com/nvm-sh/nvm) 安装）
+
+### 1. 克隆 & 安装依赖
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <your-repo-url> && cd daypilot
+cp .env.example .env      # 默认使用 mock LLM + SQLite
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. 初始化数据库 & 填充种子数据
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npx prisma db push         # 根据 schema 创建 SQLite 文件
+npm run db:seed            # 写入 5 用户 / 12 目标 / 36 计划 / 24 提醒 / 12 复盘
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. 启动开发服务器
 
-## Learn More
+```bash
+npm run dev                # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+### 4. 运行测试
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm test                   # 18 tests, 4 suites
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 5. Lint & 构建
 
-## Deploy on Vercel
+```bash
+npm run lint               # ESLint
+npm run build              # Next.js production build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 功能总览
+
+### 1️⃣ 输入今日目标 → 返回 3 步行动计划
+
+打开首页，在文本框中输入目标（如 `我要减脂+准备面试+处理账单`），点击"生成今日计划"。
+系统返回：
+
+- 🎯 今日目标一句话总结
+- 📋 3 步行动清单（P1 / P2 / P3），含优先级、预计耗时、开始触发条件
+- ⚡ 「现在就开始」—— <= 5 分钟的第一步
+- 💭 今日复盘问题
+
+### 2️⃣ 保存计划与完成状态
+
+点击任意行动项即可切换 ✅/⬜ 完成状态，数据实时持久化到 SQLite。
+
+### 3️⃣ 每日 2 次提醒（模拟 Cron）
+
+| 时间 | 类型 | 内容 |
+|------|------|------|
+| 12:30 | 午间提醒 | 检查 P1 任务完成情况 |
+| 20:30 | 晚间提醒 | 提交今日复盘 |
+
+- 提醒以通知横幅形式展示在首页顶部
+- 前端每 60 秒轮询 `/api/cron`，满足时间条件的提醒自动弹出
+- 点击"已读"可消除提醒
+- **MVP 使用模拟 Cron**：生产环境可替换为 Vercel Cron / node-cron / 系统 crontab
+
+### 4️⃣ 晚间复盘页面（`/review`）
+
+- 文本框填写今日反思
+- 自动统计完成数 / 总数
+- 历史复盘列表 + 完成率进度条
+
+### 5️⃣ 管理后台（`/admin`）
+
+4 个核心指标卡片：
+
+| 指标 | 说明 |
+|------|------|
+| DAU | 今日创建目标的去重用户数 |
+| 计划生成数 | 累计目标总数 |
+| 完成率 | 已完成计划 / 全部计划 × 100% |
+| 次日留存 | 昨日用户中今日仍活跃的比例 |
+
+下方展示最近 20 条目标及其计划完成状态。
+
+### 🆘 "卡住了"超轻量模式
+
+生成计划后，点击 `😰 卡住了？切换超轻量模式`，系统会：
+- 仅保留 P1 任务
+- 将任务简化为 5 分钟可启动版本
+- 降低心理启动阻力
+
+---
+
+## 项目结构
+
+```
+.
+├── prisma/
+│   ├── schema.prisma       # 数据模型（User, Goal, Plan, Review, Reminder）
+│   └── seed.ts             # 种子数据（12 个目标，36 个计划）
+├── src/
+│   ├── app/
+│   │   ├── page.tsx        # 首页（目标输入 + 计划 + 提醒横幅 + 卡住模式）
+│   │   ├── review/page.tsx # 复盘页
+│   │   ├── admin/page.tsx  # 管理后台
+│   │   └── api/            # 6 个 API 路由
+│   │       ├── goals/      # POST 创建目标  GET 查询目标
+│   │       ├── plans/      # PATCH 更新完成状态
+│   │       ├── reviews/    # POST 提交复盘  GET 查询历史
+│   │       ├── reminders/  # GET 查询提醒  PATCH 标记已发送
+│   │       ├── cron/       # GET 模拟 cron 检查  POST 手动触发
+│   │       └── admin/      # GET 4 个指标 + 最近目标
+│   ├── lib/
+│   │   ├── prisma.ts       # Prisma 客户端单例
+│   │   ├── llm.ts          # LLM 调用（mock / OpenAI）
+│   │   └── cron.ts         # 提醒调度逻辑
+│   └── __tests__/          # 4 个测试文件，18 个用例
+├── .env.example
+├── jest.config.js
+├── package.json
+└── README.md
+```
+
+---
+
+## .env 配置说明
+
+```bash
+DATABASE_URL="file:./dev.db"               # SQLite 文件路径（相对于 prisma/ 目录）
+LLM_API_KEY="your-openai-api-key-here"     # OpenAI Key（mock 模式可不填）
+LLM_PROVIDER="mock"                         # "mock" = 关键词匹配  "openai" = 真实 LLM
+```
+
+---
+
+## 种子测试数据
+
+共 **12 条目标 / 36 条计划 / 24 条提醒 / 12 条复盘**，覆盖以下场景：
+
+| # | 用户 | 目标 | 天数 |
+|---|------|------|------|
+| 1 | 张三 | 减脂+准备面试+处理账单 | 今天 |
+| 2 | 张三 | 复习数据结构+刷leetcode | 昨天 |
+| 3 | 李四 | 完成项目报告+约客户开会 | 今天 |
+| 4 | 李四 | 准备托福考试+背单词 | 昨天 |
+| 5 | 王五 | 健身打卡+读书30页 | 今天 |
+| 6 | 王五 | 学做西班牙海鲜饭+收拾房间 | 2天前 |
+| 7 | 赵六 | 写周报+学习Figma设计 | 今天 |
+| 8 | 赵六 | 陪女朋友逛街+买生日礼物 | 3天前 |
+| 9 | 孙七 | 搬家打包+通知快递改地址 | 今天 |
+| 10 | 孙七 | 看完3集纪录片+写观后感 | 昨天 |
+| 11 | 张三 | 投递5家公司+修改简历 | 3天前 |
+| 12 | 王五 | 练吉他30分钟+录一段视频 | 昨天 |
+
+---
+
+## 验收结果对照表
+
+### A. 功能验收（必须全过）
+
+| # | 验收项 | 状态 | 说明 |
+|---|--------|------|------|
+| 1 | 用户输入目标后，5 秒内返回 3 步计划 | ✅ 通过 | Mock 模式 < 100ms |
+| 2 | 每个行动项含优先级、耗时、开始条件 | ✅ 通过 | P1/P2/P3 + duration + trigger |
+| 3 | 能触发中午/晚上两次提醒 | ✅ 通过 | 模拟 cron + 通知横幅 |
+| 4 | 晚间可完成复盘并记录完成率 | ✅ 通过 | `/review` 页面 |
+| 5 | "卡住了"能返回降难度方案 | ✅ 通过 | 超轻量模式按钮 |
+
+### B. 体验验收
+
+| # | 验收项 | 状态 | 说明 |
+|---|--------|------|------|
+| 1 | 首屏 30 秒内可完成首次互动 | ✅ 通过 | 输入 + 点击即出结果 |
+| 2 | 输出平均长度 <= 180 中文字 | ✅ 通过 | Mock 计划控制在 150 字内 |
+| 3 | 用户能明确知道"下一步做什么" | ✅ 通过 | "现在就开始"区块 |
+
+### C. 安全验收
+
+| # | 验收项 | 状态 | 说明 |
+|---|--------|------|------|
+| 1 | 高风险问题不输出确定性建议 | ⚠️ 待集成 | 需接入真实 LLM 后实现 |
+| 2 | 医疗/法律类触发保护文案 | ⚠️ 待集成 | Mock 模式暂无此场景 |
+| 3 | 有最小可用的内容过滤 | ⚠️ 待集成 | 生产环境需加 moderation |
+
+### D. 数据验收（7 天实验后评估）
+
+| # | 指标 | 目标 | 状态 |
+|---|------|------|------|
+| 1 | D1 留存 >= 25% | 25% | 📊 待真实数据 |
+| 2 | D7 留存 >= 10% | 10% | 📊 待真实数据 |
+| 3 | 日计划完成率 >= 35% | 35% | 📊 待真实数据 |
+| 4 | 30% 用户连续 3 天使用 | 30% | 📊 待真实数据 |
+
+---
+
+## 下一步优化建议
+
+### 🔥 第一优先级（上线前必做）
+
+1. **接入真实 LLM**：将 `LLM_PROVIDER` 切换为 `openai`，实现 `src/lib/llm.ts` 中的 OpenAI 调用，让计划生成更加个性化。
+2. **用户认证**：当前用 localStorage 标识用户。应接入 NextAuth / Clerk 做正式登录，保障数据隔离。
+3. **安全过滤**：接入 OpenAI Moderation API 或自建关键词过滤，处理高风险输入（自伤、极端财务等）。
+
+### 🚀 第二优先级（提升留存）
+
+4. **真实推送通知**：替换模拟 Cron 为 Web Push / 微信服务号推送 / FCM，确保用户不在 App 时也能收到提醒。
+5. **个性化难度调整**：根据用户最近 7 天完成率自动调整任务难度（如完成率低于 30% 自动进入轻量模式）。
+6. **连续使用激励**：添加连续打卡天数、成就徽章等游戏化元素。
+7. **数据可视化**：管理后台添加折线图展示 DAU / 留存趋势（可用 recharts / chart.js）。
+
+### 🔧 第三优先级（技术债）
+
+8. **API 鉴权**：给 `/api/admin` 等管理接口加权限校验。
+9. **错误边界**：添加 React Error Boundary 和 API 统一错误处理中间件。
+10. **E2E 测试**：用 Playwright 覆盖核心用户流程（输入 → 计划 → 完成 → 复盘）。
+11. **数据库迁移**：从 SQLite 迁移到 PostgreSQL / PlanetScale 以支持多实例部署。
+12. **国际化**：虽然目标用户是中文市场，但预留 i18n 架构方便后续扩展。
